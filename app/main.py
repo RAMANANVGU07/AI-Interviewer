@@ -1,16 +1,21 @@
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.api.routes.candidate import router as candidate_router
+from app.api.routes.interview import router as interview_router
+from app.api.routes.results import router as results_router
+from app.api.routes.resume import router as resume_router
 from app.auth import (
     authenticate_user,
     create_demo_session,
@@ -34,6 +39,12 @@ PUBLIC_PATHS = {
     "/api/auth/logout",
     "/api/auth/me",
 }
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    init_db()
+    yield
 
 
 def _extract_cookie_from_scope(scope: Scope, name: str) -> str | None:
@@ -90,13 +101,16 @@ class AuthStateASGIMiddleware:
         await self.app(scope, receive, send)
 
 
-app = FastAPI(title="AI Interviewer")
+app = FastAPI(title="AI Interviewer", lifespan=lifespan)
 app.add_middleware(AuthStateASGIMiddleware)
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 app.include_router(candidate_router)
+app.include_router(resume_router)
+app.include_router(interview_router)
+app.include_router(results_router)
 
 
 class AuthPayload(BaseModel):
@@ -106,9 +120,42 @@ class AuthPayload(BaseModel):
     remember_me: bool = False
 
 
-@app.on_event("startup")
-def startup() -> None:
-    init_db()
+def _static_page(filename: str, request: Request) -> HTMLResponse:
+    html = (STATIC_DIR / filename).read_text(encoding="utf-8")
+    backend_prefix = (request.scope.get("root_path") or "").rstrip("/")
+    if backend_prefix:
+        html = html.replace('href="/static/', f'href="{backend_prefix}/static/')
+        html = html.replace('src="/static/', f'src="{backend_prefix}/static/')
+        for route in ("/login", "/signup", "/demo", "/dashboard"):
+            html = html.replace(
+                f'href="{route}"',
+                f'href="{backend_prefix}{route}"',
+            )
+        html = html.replace(
+            "</head>",
+            f'<meta name="app-base-path" content="{backend_prefix}">\n</head>',
+        )
+    return HTMLResponse(html)
+
+
+@app.get("/", include_in_schema=False)
+def landing_page(request: Request):
+    return _static_page("landing.html", request)
+
+
+@app.get("/login", include_in_schema=False)
+def login_page(request: Request):
+    return _static_page("auth.html", request)
+
+
+@app.get("/signup", include_in_schema=False)
+def signup_page(request: Request):
+    return _static_page("auth.html", request)
+
+
+@app.get("/dashboard", include_in_schema=False)
+def dashboard_page(request: Request):
+    return _static_page("index.html", request)
 
 
 def _set_session_cookie(

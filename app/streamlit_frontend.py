@@ -54,6 +54,10 @@ PAGES = {
 st.markdown(
     """
     <style>
+        header[data-testid="stHeader"] {
+            display: none !important;
+        }
+
         .block-container {
             padding-top: 0 !important;
             padding-bottom: 0 !important;
@@ -90,6 +94,13 @@ def load_html(filename):
         )
 
     html = html_path.read_text(encoding="utf-8")
+    html = re.sub(
+        r"</head\s*>",
+        '<meta name="app-base-path" content="/backend">\n</head>',
+        html,
+        count=1,
+        flags=re.IGNORECASE,
+    )
 
     # Load CSS files directly into the HTML
     css_pattern = (

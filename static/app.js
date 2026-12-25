@@ -1,4 +1,10 @@
 const app=document.getElementById('app');
+const configuredBasePath=document.querySelector('meta[name="app-base-path"]')?.content||'';
+const appBasePath=configuredBasePath||(
+ window.location.pathname==='/backend'||window.location.pathname.startsWith('/backend/')
+  ?'/backend':''
+);
+const appPath=(path)=>`${appBasePath}${path}`;
 let state={step:0,candidate:null,resume:null,profile:null,ats:null,sessionId:null,question:null,progress:null,submitting:false,video:null};
 const escapeHtml=(value='')=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]));
 function shell(content){app.innerHTML=`<div class="shell">${content}</div>`}
@@ -8,7 +14,7 @@ const accessMode=document.getElementById('accessMode');
 const logoutButton=document.getElementById('logoutButton');
 async function loadAccessMode(){
  try{
-  const response=await fetch('/api/auth/me',{credentials:'same-origin'});
+  const response=await fetch(appPath('/api/auth/me'),{credentials:'same-origin'});
   const data=await response.json();
   if(!response.ok)throw Error(data.detail||'Could not verify session');
   accessMode.textContent=data.demo?'Demo Mode':'Account Mode';
@@ -22,9 +28,9 @@ loadAccessMode();
 logoutButton.addEventListener('click',async()=>{
  logoutButton.disabled=true;
  try{
-  const response=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});
+  const response=await fetch(appPath('/api/auth/logout'),{method:'POST',credentials:'same-origin'});
   if(!response.ok)throw Error('Could not end the session. Please try again.');
-  window.location.assign('/');
+  window.location.assign(appPath('/'));
  }catch(error){
   accessMode.textContent=error.message;
   logoutButton.disabled=false;
@@ -41,7 +47,7 @@ function details(){
  document.getElementById('back').onclick=landing;
  document.getElementById('detailsForm').onsubmit=async e=>{
   e.preventDefault();const button=e.target.querySelector('[type="submit"]');button.disabled=true;
-  try{const r=await fetch('/api/candidates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('name').value.trim(),target_role:document.getElementById('role').value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not save candidate details');state.candidate=d;resumeUpload()}catch(err){document.getElementById('detailsError').innerHTML=`<div class="error">${escapeHtml(err.message)}</div>`;button.disabled=false}
+  try{const r=await fetch(appPath('/api/candidates'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('name').value.trim(),target_role:document.getElementById('role').value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not save candidate details');state.candidate=d;resumeUpload()}catch(err){document.getElementById('detailsError').innerHTML=`<div class="error">${escapeHtml(err.message)}</div>`;button.disabled=false}
  };
 }
 function resumeUpload(){
@@ -52,7 +58,7 @@ function resumeUpload(){
   e.preventDefault();const file=document.getElementById('resumeFile').files[0];if(!file)return;
   const button=e.target.querySelector('[type="submit"]');button.disabled=true;document.getElementById('resumeStatus').innerHTML='<div class="notice"><span class="spinner"></span>Extracting and analysing your resume...</div>';
   const fd=new FormData();fd.append('candidate_id',state.candidate.candidate_id);fd.append('role',state.candidate.target_role);fd.append('file',file);
-  try{const r=await fetch('/api/resumes/analyze',{method:'POST',body:fd});const body=await r.text();let d;try{d=body?JSON.parse(body):{}}catch{throw Error('The server could not process the resume right now. Please try again; if it continues, check the app terminal for details.')}if(!r.ok)throw Error(d.detail||'Resume analysis failed');state.resume=d.resume_id;state.profile=d.profile;state.ats=d.ats_assessment;profileReview()}catch(err){document.getElementById('resumeStatus').innerHTML=`<div class="error">${escapeHtml(err.message)}</div>`;button.disabled=false}
+  try{const r=await fetch(appPath('/api/resumes/analyze'),{method:'POST',body:fd});const body=await r.text();let d;try{d=body?JSON.parse(body):{}}catch{throw Error('The server could not process the resume right now. Please try again; if it continues, check the app terminal for details.')}if(!r.ok)throw Error(d.detail||'Resume analysis failed');state.resume=d.resume_id;state.profile=d.profile;state.ats=d.ats_assessment;profileReview()}catch(err){document.getElementById('resumeStatus').innerHTML=`<div class="error">${escapeHtml(err.message)}</div>`;button.disabled=false}
  };
 }
 const MAX_SIZE=5;
@@ -74,11 +80,11 @@ function setup(){
   e.preventDefault();const button=e.target.querySelector('[type="submit"]');button.disabled=true;
   const mode=document.querySelector('[name="mode"]:checked').value;
   const selected=document.getElementById('categories').value;
-  try{const r=await fetch('/api/interviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({candidate_id:state.candidate.candidate_id,resume_id:state.resume,mode,question_count:Number(document.getElementById('count').value),categories:selected==='mixed'?[]:[selected]})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not create interview');state.sessionId=d.session_id;state.video=d.video||null;startInterview(mode)}catch(err){document.getElementById('setupError').innerHTML=`<div class="error">${escapeHtml(err.message)}</div>`;button.disabled=false}
+  try{const r=await fetch(appPath('/api/interviews'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({candidate_id:state.candidate.candidate_id,resume_id:state.resume,mode,question_count:Number(document.getElementById('count').value),categories:selected==='mixed'?[]:[selected]})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not create interview');state.sessionId=d.session_id;state.video=d.video||null;startInterview(mode)}catch(err){document.getElementById('setupError').innerHTML=`<div class="error">${escapeHtml(err.message)}</div>`;button.disabled=false}
  };
 }
 async function startInterview(mode){
- const r=await fetch(`/api/interviews/${state.sessionId}/start`,{method:'POST'});const d=await r.json();
+ const r=await fetch(appPath(`/api/interviews/${state.sessionId}/start`),{method:'POST'});const d=await r.json();
  if(!r.ok){shell(`<div class="card" style="max-width:600px;margin:60px auto"><div class="error">${escapeHtml(d.detail||'Could not start interview')}</div><button class="primary" style="margin-top:14px" onclick="setup()">Back to setup</button></div>`);return}
  state.question=d.question;state.progress=d.progress;
  if(mode==='video'){state.video=state.video||{url:d.video_url};renderVideoInterview();return}
@@ -93,7 +99,7 @@ function renderVideoInterview(message=''){
 async function finishVideoInterview(){
  const button=document.getElementById('finishVideo');button.disabled=true;
  document.getElementById('videoStatus').innerHTML='<div class="notice"><span class="spinner"></span>Retrieving the avatar transcript and evaluating answers...</div>';
- try{const r=await fetch(`/api/interviews/${state.sessionId}/video/complete`,{method:'POST'});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not complete the video interview');results(d.result)}
+ try{const r=await fetch(appPath(`/api/interviews/${state.sessionId}/finish-video`),{method:'POST'});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not complete the video interview');results(d.result)}
  catch(err){document.getElementById('videoStatus').innerHTML=`<div class="error">${escapeHtml(err.message)}</div>`;button.disabled=false}
 }
 function renderInterview(){
@@ -110,32 +116,7 @@ function renderInterview(){
  document.getElementById('answerForm').onsubmit=submitAnswer;
 }
 function priyaAvatar(){
- return `<span class="priya-avatar" role="img" aria-label="Professional portrait illustration of Priya"><svg viewBox="0 0 96 96" aria-hidden="true">
-  <defs>
-   <linearGradient id="priya-backdrop" x1="8" y1="4" x2="89" y2="95" gradientUnits="userSpaceOnUse"><stop stop-color="#edf4ff"/><stop offset="1" stop-color="#cbdcf5"/></linearGradient>
-   <linearGradient id="priya-skin" x1="34" y1="26" x2="62" y2="67" gradientUnits="userSpaceOnUse"><stop stop-color="#f2c9a7"/><stop offset="1" stop-color="#d99d79"/></linearGradient>
-   <linearGradient id="priya-jacket" x1="24" y1="72" x2="70" y2="103" gradientUnits="userSpaceOnUse"><stop stop-color="#315789"/><stop offset="1" stop-color="#203d69"/></linearGradient>
-   <clipPath id="priya-crop"><circle cx="48" cy="48" r="48"/></clipPath>
-  </defs>
-  <g clip-path="url(#priya-crop)">
-   <rect width="96" height="96" fill="url(#priya-backdrop)"/>
-   <circle cx="76" cy="17" r="23" fill="#fff" opacity=".22"/>
-   <path d="M13 100c2-17 13-27 35-27s33 10 35 27H13Z" fill="url(#priya-jacket)"/>
-   <path d="m37 69 11 13 11-13-5-7H42l-5 7Z" fill="#dca785"/>
-   <path d="m39 75 9 10-10 14H24c1-11 5-19 15-24Zm18 0-9 10 10 14h14c-1-11-5-19-15-24Z" fill="#f8fafc"/>
-   <path d="M30 43c-4-17 3-29 18-30 16-1 24 10 20 31l-4 17H32l-2-18Z" fill="#292735"/>
-   <path d="M35 44c0-12 5-19 13-19s13 7 13 19v9c0 12-6 20-13 20s-13-8-13-20v-9Z" fill="url(#priya-skin)"/>
-   <path d="M33 44c-3-7-2-16 2-22 4-6 10-9 17-8 9 1 15 7 16 17-5-1-9-4-12-9-5 7-13 11-23 12v10Z" fill="#292735"/>
-   <path d="M35 42c-3 1-4 4-3 8 1 3 2 4 4 4m24-12c3 1 4 4 3 8-1 3-2 4-4 4" fill="url(#priya-skin)"/>
-   <path d="M40 46c2-1 4-1 6 0m5 0c2-1 4-1 6 0" fill="none" stroke="#684b43" stroke-width="1.5" stroke-linecap="round"/>
-   <ellipse cx="43" cy="50" rx="1.5" ry="1.8" fill="#29313b"/><ellipse cx="55" cy="50" rx="1.5" ry="1.8" fill="#29313b"/>
-   <path d="M49 50c-.5 4-2 7-1 8 1 1 2 1 3 0" fill="none" stroke="#c18367" stroke-width="1.2" stroke-linecap="round"/>
-   <path d="M44 63c2 2 6 2 9 0" fill="none" stroke="#a85d5d" stroke-width="1.7" stroke-linecap="round"/>
-   <path d="M31 38c-1 12 1 24 5 29-8-2-12-11-12-22 0-17 9-27 24-29-9 5-14 12-17 22Zm34-3c3 7 3 20-1 30 8-4 12-13 11-24-1-15-9-24-21-26 6 4 9 10 11 20Z" fill="#292735"/>
-   <path d="M32 80 48 94l16-14-4-7-12 8-12-8-4 7Z" fill="#fff"/>
-   <path d="m43 82 5 5 5-5" fill="none" stroke="#c8d3e2" stroke-width="1.5"/>
-  </g>
- </svg></span>`;
+ return `<span class="priya-avatar" role="img" aria-label="Priya profile avatar"><img src="${appPath('/static/priya-avatar.svg')}" alt=""></span>`;
 }
 function renderPriyaTyping(){
  shell(`<section class="card typing-shell" aria-label="Interview with Priya"><div class="priya-identity">${priyaAvatar()}<div class="priya-identity-copy"><strong>Priya</strong><span>AI Interviewer</span></div></div><div class="typing-card" aria-live="polite" aria-busy="true"><div class="typing-copy"><strong>Preparing your next question</strong><div class="typing-indicator"><span>Priya is typing...</span><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div></div></section>`);
@@ -148,13 +129,13 @@ async function submitAnswer(e){
  e.preventDefault();if(state.submitting)return;state.submitting=true;
  const button=document.getElementById('submitAnswer');button.disabled=true;document.getElementById('answer').disabled=true;
  document.getElementById('status').textContent='Evaluating answer';document.getElementById('answerStatus').innerHTML='<div class="loading"><span class="spinner"></span>Evaluating your response...</div>';
- try{const r=await fetch(`/api/interviews/${state.sessionId}/answers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question_id:state.question.id,answer:document.getElementById('answer').value.trim(),mode:'text'})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not submit your answer');
+ try{const r=await fetch(appPath(`/api/interviews/${state.sessionId}/answers`),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question_id:state.question.id,answer:document.getElementById('answer').value.trim(),mode:'text'})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not submit your answer');
  if(d.status==='complete'){results(d.result)}else{state.question=d.next_question;state.progress=d.progress;await showPriyaTyping();renderInterview()}
  }catch(err){document.getElementById('answerStatus').innerHTML=`<div class="error">${escapeHtml(err.message)}</div>`;document.getElementById('answer').disabled=false;button.disabled=false}finally{state.submitting=false}
 }
 async function endInterview(){
  if(!confirm('End this interview now?'))return;
- const r=await fetch(`/api/interviews/${state.sessionId}/end`,{method:'POST'});const d=await r.json();if(r.ok)results(d.result);else shell(`<div class="error">${escapeHtml(d.detail||'Could not end interview')}</div>`);
+ const r=await fetch(appPath(`/api/interviews/${state.sessionId}/end`),{method:'POST'});const d=await r.json();if(r.ok)results(d.result);else shell(`<div class="error">${escapeHtml(d.detail||'Could not end interview')}</div>`);
 }
 function results(r){
  const score=r.overall_score??0;const category=Object.entries(r.category_scores||{});

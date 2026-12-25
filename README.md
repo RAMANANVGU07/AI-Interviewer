@@ -4,6 +4,8 @@ Resume-aware text interview MVP built with FastAPI, SQLite, Groq, and PyMuPDF.
 
 ## Run
 
+Run the FastAPI app directly on port 8765:
+
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
@@ -12,7 +14,13 @@ copy .env.example .env
 python -m uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8765/ for the project showcase homepage. Use its **Go to Dashboard** button (or open http://127.0.0.1:8765/dashboard) to enter the existing interview application. The dashboard starts with its existing **Practice mode / Start interview** screen; that is the interview workflow, not the public homepage.
+Run the combined Streamlit + FastAPI app on port 8501:
+
+```powershell
+python -m streamlit run app/streamlit_app.py --server.port 8501
+```
+
+Open http://127.0.0.1:8765/ for the FastAPI project showcase homepage, or http://127.0.0.1:8501/ for the Streamlit-hosted frontend. The FastAPI dashboard route is available at `/dashboard`; the combined Streamlit app serves backend routes under `/backend`.
 
 To enable Groq-powered resume analysis and evaluation, set `GROQ_API_KEY` in `.env`. Without a key, the app uses clearly bounded deterministic fallbacks so the workflow remains demonstrable.
 

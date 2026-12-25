@@ -1,4 +1,11 @@
-const isSignup = window.location.pathname === "/signup";
+const configuredBasePath = document.querySelector('meta[name="app-base-path"]')?.content || "";
+const appBasePath = configuredBasePath || (
+  window.location.pathname === "/backend" || window.location.pathname.startsWith("/backend/")
+    ? "/backend"
+    : ""
+);
+const appPath = (path) => `${appBasePath}${path}`;
+const isSignup = window.location.pathname.endsWith("/signup");
 const nameField = document.getElementById("nameField");
 const nameInput = document.getElementById("name");
 const emailInput = document.getElementById("email");
@@ -30,7 +37,7 @@ if (isSignup) {
   document.getElementById("authDescription").textContent = "Start preparing for your next interview with AI.";
   submitButton.textContent = "Create Account";
   document.getElementById("accountSwitch").innerHTML =
-    'Already have an account? <a href="/login">Log in</a>';
+    `Already have an account? <a href="${appPath("/login")}">Log in</a>`;
   document.title = "AI Interviewer — Create Account";
 } else {
   document.getElementById("authEyebrow").textContent = "Welcome back";
@@ -131,7 +138,7 @@ form.addEventListener("submit", async (event) => {
       };
 
   try {
-    const response = await fetch(isSignup ? "/api/auth/signup" : "/api/auth/login", {
+    const response = await fetch(appPath(isSignup ? "/api/auth/signup" : "/api/auth/login"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -150,7 +157,7 @@ form.addEventListener("submit", async (event) => {
     }
     message.className = "form-message success";
     message.textContent = isSignup ? "Account created. Opening your dashboard..." : "Login successful. Opening your dashboard...";
-    window.location.assign("/dashboard");
+    window.location.assign(appPath("/dashboard"));
   } catch (error) {
     showError(error.message || "Unable to connect. Check your connection and try again.");
     submitting = false;
