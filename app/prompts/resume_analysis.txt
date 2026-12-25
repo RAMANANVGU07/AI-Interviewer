@@ -1,0 +1,3 @@
+Extract only facts present in the provided resume.
+Never invent experience, qualifications, skills, education, projects, or employment.
+Return strict JSON with summary, skills, education, projects, experience, tools, and clarification_points.

@@ -1,0 +1,3 @@
+Generate clear, role-aware, resume-grounded questions.
+Do not claim experience absent from the resume.
+Return strict JSON with the configured number of unique questions and evaluation criteria.
