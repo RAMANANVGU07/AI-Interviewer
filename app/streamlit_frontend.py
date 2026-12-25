@@ -1,18 +1,22 @@
-
+from pathlib import Path
 import streamlit as st
+import streamlit.components.v1 as components
 
-st.set_page_config(
-    page_title="AI Interviewer",
-    page_icon="🎯",
-    layout="wide"
-)
+st.set_page_config(page_title="AI Interviewer", layout="wide")
 
-st.title("AI Interviewer")
-st.subheader("Your AI-powered interview practice platform")
+static_dir = Path(__file__).resolve().parent.parent / "static"
+pages = {
+    "Landing": static_dir / "landing.html",
+    "Interview App": static_dir / "index.html",
+    "Auth": static_dir / "auth.html",
+}
 
-st.write(
-    "Upload your resume, practise interviews, "
-    "and receive feedback on your answers."
-)
+choice = st.sidebar.radio("View", list(pages.keys()))
+html_path = pages[choice]
 
-st.info("Streamlit frontend is running successfully.")
+if html_path.exists():
+    html = html_path.read_text(encoding="utf-8")
+    components.html(html, height=900, scrolling=True)
+else:
+    st.error(f"Missing template: {html_path}")
+
