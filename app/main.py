@@ -1,5 +1,21 @@
+
+import sys
 from pathlib import Path
+
+# Add the project root to Python's import path
+ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT_DIR))
+
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from app.db import init_db
+from app.api.routes.candidate import router as candidate_router
+from app.api.routes.resume import router as resume_router
+from app.api.routes.interview import router as interview_router
+from app.api.routes.results import router as results_router
+
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
